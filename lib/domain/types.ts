@@ -7,6 +7,16 @@ export type WorkspaceSurface = 'home' | 'timeline' | 'orders' | 'customers' | 'p
 export type CustomerContactMethod = 'phone' | 'email' | 'whatsapp';
 export type EnvironmentType = 'dev' | 'demo' | 'pilot' | 'production';
 export type OnboardingStatus = 'not_started' | 'in_progress' | 'completed';
+export type OnboardingSectionStatus = 'not_started' | 'in_progress' | 'ready' | 'skipped';
+export type OperationalOnboardingSectionKey =
+  | 'business'
+  | 'team'
+  | 'customers'
+  | 'products'
+  | 'recipes'
+  | 'delivery'
+  | 'shifts'
+  | 'initialOrders';
 
 export type OrderStatus = 'draft' | 'active' | 'changed' | 'cancelled' | 'completed';
 export type OrderLineStatus = 'pending' | 'in_progress' | 'done' | 'cancelled';
@@ -80,6 +90,14 @@ export interface OnboardingProgress {
   optionalImports: boolean;
 }
 
+export type OperationalOnboardingSections = Record<
+  OperationalOnboardingSectionKey,
+  {
+    status: OnboardingSectionStatus;
+    updatedAt?: string;
+  }
+>;
+
 export interface InstanceState {
   initialized: boolean;
   onboardingStatus: OnboardingStatus;
@@ -88,6 +106,7 @@ export interface InstanceState {
   backupHintAvailable: boolean;
   lastRestoreAt?: string;
   onboardingProgress: OnboardingProgress;
+  operationalOnboarding?: OperationalOnboardingSections;
   operatorOnboardingByUserId?: Record<string, boolean>;
   moduleStates?: Record<string, boolean>;
 }

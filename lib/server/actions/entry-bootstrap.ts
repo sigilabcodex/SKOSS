@@ -9,8 +9,8 @@ import { hashPassword, verifyPassword } from '@/lib/server/passwords';
 import { isSupportedLocale, isSupportedPreset, localeCookieName, supportedLocales, presetCookieName, supportedPresets } from '@/lib/i18n/config';
 import { themeCookieName } from '@/lib/theme';
 import { getDefaultWorkspaceForRole, isPrimaryWorkspaceSurface } from '@/lib/workspaces';
-import { isNonProductionMode } from '@/lib/server/runtime-mode';
-import type { AppData } from '@/lib/domain/types';
+import { getRuntimeMode, isNonProductionMode } from '@/lib/server/runtime-mode';
+import type { AppData, EnvironmentType, OperationalOnboardingSections } from '@/lib/domain/types';
 import { detectInstanceGatewayState, shouldRouteToEntryGateway } from '@/lib/server/instance-entry';
 
 const supportedThemes = ['light', 'dark', 'system'] as const;
@@ -48,7 +48,7 @@ function nextBootstrapStep(current: number, direction: 'next' | 'back' | 'stay')
     return current;
   }
 
-  return Math.min(8, current + 1);
+  return Math.min(3, current + 1);
 }
 
 function isRestorableBackupShape(value: unknown): value is AppData {
@@ -63,6 +63,49 @@ function isRestorableBackupShape(value: unknown): value is AppData {
     && Array.isArray(candidate.users)
     && Array.isArray(candidate.orders),
   );
+}
+
+function getActivationEnvironmentType(): EnvironmentType {
+  const runtimeMode = getRuntimeMode();
+  if (runtimeMode === 'production') {
+    return 'production';
+  }
+  if (runtimeMode === 'pilot') {
+    return 'pilot';
+  }
+  return 'dev';
+}
+
+function buildInitialOperationalOnboarding(now: string): OperationalOnboardingSections {
+  return {
+    business: { status: 'ready', updatedAt: now },
+    team: { status: 'not_started' },
+    customers: { status: 'not_started' },
+    products: { status: 'not_started' },
+    recipes: { status: 'not_started' },
+    delivery: { status: 'not_started' },
+    shifts: { status: 'not_started' },
+    initialOrders: { status: 'not_started' },
+  };
+}
+
+function clearDemoOperationalRecordsForRealInstance(data: AppData) {
+  const ownerAdmin = data.users.find((user) => user.active && (user.role === 'owner_admin' || user.roles?.includes('owner_admin')))
+    ?? data.users.find((user) => user.role === 'owner_admin' || user.roles?.includes('owner_admin'));
+
+  data.users = ownerAdmin ? [ownerAdmin] : [];
+  data.customers = [];
+  data.destinations = [];
+  data.products = [];
+  data.suppliers = [];
+  data.rawMaterials = [];
+  data.supplierPriceEntries = [];
+  data.recipes = [];
+  data.recurringTemplates = [];
+  data.orders = [];
+  data.wipEntries = [];
+  data.shiftLogs = [];
+  data.activities = [];
 }
 
 export async function resetLocalRuntimeDataAction() {
@@ -362,6 +405,11 @@ export async function saveBootstrapStepAction(formData: FormData) {
     const preset = String(formData.get('preset') ?? '').trim();
     const operatingMode = String(formData.get('operatingMode') ?? '').trim();
     const theme = String(formData.get('theme') ?? '').trim();
+    const dataMode = String(formData.get('dataMode') ?? 'real_clean').trim();
+
+    if (dataMode !== 'real_clean') {
+      redirect('/bootstrap?step=2&error=' + encodeURIComponent('Use the entry gateway for demo or restore. Real activation creates a clean instance.'));
+    }
 
     if (!businessName) {
       redirect('/bootstrap?step=2&error=' + encodeURIComponent('Business name is required.'));
@@ -379,95 +427,10 @@ export async function saveBootstrapStepAction(formData: FormData) {
     }
     data.instance.onboardingProgress.workspaceBasics = true;
     data.instance.onboardingProgress.timezone = Boolean(data.workspace.timezone);
-  }
-
-  if (step === 4) {
-    const now = new Date().toISOString();
-    for (const row of Array.from({ length: 12 }, (_, index) => index + 1)) {
-      const displayName = String(formData.get(`teamDisplayName${row}`) ?? '').trim();
-      const username = slugifyUsername(String(formData.get(`teamUsername${row}`) ?? ''));
-      const selectedRoles = formData.getAll(`teamRoles${row}`).map((value) => String(value));
-      const defaultWorkspace = String(formData.get(`teamWorkspace${row}`) ?? 'orders');
-      const enabled = formData.get(`teamEnabled${row}`) !== null;
-      const roleList = selectedRoles
-        .filter((role) => ['owner_admin', 'shift_lead', 'kitchen', 'sales'].includes(role))
-        .filter((role, index, list) => list.indexOf(role) === index) as Array<'owner_admin' | 'shift_lead' | 'kitchen' | 'sales'>;
-      const primaryRole = roleList[0] ?? 'sales';
-
-      if (!displayName || !username) {
-        continue;
-      }
-
-      const existing = data.users.find((user) => user.loginIdentifier.toLowerCase() === username);
-      if (existing) {
-        existing.displayName = displayName;
-        existing.role = primaryRole;
-        existing.roles = roleList.length > 0 ? roleList : [primaryRole];
-        existing.defaultWorkspace = isPrimaryWorkspaceSurface(defaultWorkspace as 'home' | 'timeline' | 'orders' | 'customers' | 'production' | 'handoff' | 'preferences' | 'admin')
-          ? (defaultWorkspace as 'home' | 'timeline' | 'orders' | 'customers' | 'production' | 'handoff' | 'preferences' | 'admin')
-          : existing.defaultWorkspace;
-        existing.active = enabled;
-        existing.updatedAt = now;
-      } else {
-        data.users.push({
-          id: `user-${crypto.randomUUID()}`,
-          displayName,
-          loginIdentifier: username,
-          passwordHash: hashPassword('skoss-demo'),
-          passwordUpdatedAt: now,
-          mustChangePassword: true,
-          role: primaryRole,
-          roles: roleList.length > 0 ? roleList : [primaryRole],
-          workspaceId: data.workspace.id,
-          defaultWorkspace: isPrimaryWorkspaceSurface(defaultWorkspace as 'home' | 'timeline' | 'orders' | 'customers' | 'production' | 'handoff' | 'preferences' | 'admin')
-            ? (defaultWorkspace as 'home' | 'timeline' | 'orders' | 'customers' | 'production' | 'handoff' | 'preferences' | 'admin')
-            : 'orders',
-          active: enabled,
-          username,
-          preferences: {
-            defaultWorkspace: isPrimaryWorkspaceSurface(defaultWorkspace as 'home' | 'timeline' | 'orders' | 'customers' | 'production' | 'handoff' | 'preferences' | 'admin')
-              ? (defaultWorkspace as 'home' | 'timeline' | 'orders' | 'customers' | 'production' | 'handoff' | 'preferences' | 'admin')
-              : 'orders',
-          },
-          createdAt: now,
-          updatedAt: now,
-        });
-      }
-    }
-    data.instance.onboardingProgress.users = true;
-    data.instance.onboardingProgress.roles = true;
-  }
-
-  if (step === 5) {
-    data.instance.onboardingProgress.shifts = true;
-  }
-
-  if (step === 6) {
-    const productName = String(formData.get('starterProductName') ?? '').trim();
-    const productUnit = String(formData.get('starterProductUnit') ?? '').trim() || 'pieces';
-    if (productName) {
-      const existing = data.products.find((product) => product.name.trim().toLowerCase() === productName.toLowerCase());
-      if (!existing) {
-        data.products.push({
-          id: `product-${crypto.randomUUID()}`,
-          name: productName,
-          defaultUnit: productUnit,
-          active: true,
-          variants: [
-            {
-              id: `variant-${crypto.randomUUID()}`,
-              name: 'Default',
-              defaultUnit: productUnit,
-              active: true,
-            },
-          ],
-        });
-      }
-    }
-  }
-
-  if (step === 7) {
-    data.instance.onboardingProgress.optionalImports = true;
+    data.instance.operationalOnboarding = {
+      ...(data.instance.operationalOnboarding ?? buildInitialOperationalOnboarding(new Date().toISOString())),
+      business: { status: 'ready', updatedAt: new Date().toISOString() },
+    };
   }
 
   if (intent === 'launch') {
@@ -478,11 +441,15 @@ export async function saveBootstrapStepAction(formData: FormData) {
       redirect('/bootstrap?step=2&error=' + encodeURIComponent('Save workspace basics before launch.'));
     }
 
+    const now = new Date().toISOString();
+    clearDemoOperationalRecordsForRealInstance(data);
     data.preferences.onboardingCompleted = true;
-    data.preferences.completedAt = data.preferences.completedAt ?? new Date().toISOString();
-    data.preferences.updatedAt = new Date().toISOString();
+    data.preferences.completedAt = data.preferences.completedAt ?? now;
+    data.preferences.updatedAt = now;
     data.instance.onboardingStatus = 'completed';
     data.instance.demoModeActive = false;
+    data.instance.environmentType = getActivationEnvironmentType();
+    data.instance.operationalOnboarding = buildInitialOperationalOnboarding(now);
     data.session.currentUserId = undefined;
     await persistence.write(({ raw, instance, users }) => {
       instance.updateInstanceState(data.instance);
@@ -490,27 +457,33 @@ export async function saveBootstrapStepAction(formData: FormData) {
       instance.updatePreferences(data.preferences);
       instance.updateSessionState(data.session);
       users.replaceAll(data.users);
-      if (step === 6) {
-        raw.products = data.products;
-      }
+      raw.customers = data.customers;
+      raw.destinations = data.destinations;
+      raw.products = data.products;
+      raw.suppliers = data.suppliers;
+      raw.rawMaterials = data.rawMaterials;
+      raw.supplierPriceEntries = data.supplierPriceEntries;
+      raw.recipes = data.recipes;
+      raw.recurringTemplates = data.recurringTemplates;
+      raw.orders = data.orders;
+      raw.wipEntries = data.wipEntries;
+      raw.shiftLogs = data.shiftLogs;
+      raw.activities = data.activities;
     });
     revalidateAllWorkspaces();
-    redirect('/login?redirectTo=/');
+    redirect('/login?redirectTo=/admin/setup?section=onboarding');
   }
 
-  await persistence.write(({ raw, instance, users }) => {
+  await persistence.write(({ instance, users }) => {
     instance.updateInstanceState(data.instance);
     instance.updateWorkspace(data.workspace);
     instance.updatePreferences(data.preferences);
     instance.updateSessionState(data.session);
     users.replaceAll(data.users);
-    if (step === 6) {
-      raw.products = data.products;
-    }
   });
   revalidateAllWorkspaces();
   if (intent === 'skip') {
-    redirect(`/bootstrap?step=${Math.min(8, step + 1)}&saved=progress`);
+    redirect(`/bootstrap?step=${Math.min(3, step + 1)}&saved=progress`);
   }
 
   const nextStep = nextBootstrapStep(step, intent === 'back' ? 'back' : intent === 'stay' ? 'stay' : 'next');
@@ -612,7 +585,7 @@ export async function loginAction(formData: FormData) {
 
   if (gatewayState.onboardingIncomplete && (user.roles?.includes('owner_admin') || user.roles?.includes('shift_lead') || user.role === 'owner_admin' || user.role === 'shift_lead')) {
     revalidateAllWorkspaces();
-    redirect('/bootstrap?step=1');
+    redirect('/admin/setup?section=onboarding');
   }
 
   revalidateAllWorkspaces();

@@ -46,6 +46,7 @@ A lightweight `instance` object is persisted in the store:
   - `roles`
   - `shifts`
   - `optionalImports`
+- `operationalOnboarding` section statuses for resumable real-data setup
 - `operatorOnboardingByUserId` (future role onboarding tracking)
 
 Detection is intentionally simple and reversible.
@@ -74,17 +75,13 @@ Current routing behavior:
 
 Goal: predictable routing with small condition sets.
 
-## Admin setup flow
+## Bootstrap v2 activation and onboarding
 
-From gateway, **Start a new kitchen** routes to setup onboarding entry (`/setup?section=business-setup`).
+From gateway, **Start a new kitchen** routes to required activation (`/bootstrap`). Activation is intentionally short: owner/admin account, language, clean real data mode, business identity, preset/profile, and confirmation.
 
-Current onboarding progress support includes:
+After activation, admins continue from `/admin/setup?section=onboarding`. Operational onboarding is section-based and resumable. Section statuses are `not_started`, `in_progress`, `ready`, and `skipped`. Skipped sections remain visible as deferred work, not completed work.
 
-- step flags in `instance.onboardingProgress`
-- save progress by persisted store updates
-- resume via deterministic setup route
-
-Detailed multi-step wizard UX can be layered in later PRs without changing the state contract.
+Tracked operational sections are business, team, shifts, customers, products, recipes, delivery/destinations, and initial orders.
 
 ## Demo mode flow
 

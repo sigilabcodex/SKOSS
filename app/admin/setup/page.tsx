@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { skossBootstrapRoutes, skossCoreRoutes } from '@/lib/application-planes';
+import { skossCoreRoutes } from '@/lib/application-planes';
 import {
   formatCurrency,
   formatDateLabel,
@@ -26,6 +26,7 @@ import { getSetupWorkspace } from '@/lib/server/demo-data';
 import { getServerTranslator } from '@/lib/i18n/server';
 import { getVisibleWorkspacesForRole } from '@/lib/workspaces';
 import { ThemeSwitcher } from '@/components/theme-switcher';
+import { OperationalOnboardingChecklist } from '@/components/setup/operational-onboarding-checklist';
 import { getRuntimeMode, isNonProductionMode } from '@/lib/server/runtime-mode';
 
 const basicUnits = [
@@ -41,6 +42,7 @@ const basicUnits = [
 
 type SetupSearchParams = {
   section?:
+    | 'onboarding'
     | 'business-setup'
     | 'users'
     | 'preferences-system'
@@ -166,6 +168,10 @@ async function SavedMessage({ saved }: { saved?: string }) {
 
   if (saved === 'demo-reset') {
     return <p className="inline-success">Demo workspace reseeded successfully.</p>;
+  }
+
+  if (saved === 'onboarding-section') {
+    return <p className="inline-success">Onboarding section updated.</p>;
   }
 
   return null;
@@ -344,6 +350,7 @@ export default async function SetupPage({
   const setupSection = params?.section;
   const sectionNavItems: Array<{
     key:
+      | 'onboarding'
       | 'business-setup'
       | 'users'
       | 'preferences-system'
@@ -355,6 +362,7 @@ export default async function SetupPage({
       | 'price-history';
     label: string;
   }> = [
+    { key: 'onboarding', label: 'Onboarding' },
     { key: 'business-setup', label: t('setup.sections.businessSetup') },
     { key: 'users', label: t('setup.sections.users') },
     { key: 'preferences-system', label: t('setup.sections.preferencesSystem') },
@@ -370,14 +378,6 @@ export default async function SetupPage({
     query: { section },
     hash: section,
   });
-  const onboardingProgress = identitySetup.instance.onboardingProgress;
-  const guidedChecklist = [
-    { label: 'Admin account', done: onboardingProgress.adminAccount },
-    { label: 'Workspace basics', done: onboardingProgress.workspaceBasics },
-    { label: 'Team setup', done: onboardingProgress.users },
-    { label: 'Operational rhythm', done: onboardingProgress.shifts },
-    { label: 'Optional imports', done: onboardingProgress.optionalImports },
-  ];
 
   return (
     <div className="page-stack">
@@ -445,37 +445,7 @@ export default async function SetupPage({
         </div>
       </section>
 
-      <section className="panel page-stack">
-        <div className="table-header-row">
-          <div>
-            <h2>Setup checklist (resumable)</h2>
-            <p className="helper-text">
-              Keep activation practical: only the core is required at launch, everything else can be completed gradually.
-            </p>
-          </div>
-          <span className="summary-pill">
-            {guidedChecklist.filter((item) => item.done).length}/{guidedChecklist.length}
-          </span>
-        </div>
-        <ul className="stack-list compact-list">
-          {guidedChecklist.map((item) => (
-            <li key={item.label} className="list-with-actions">
-              <div>
-                <strong>{item.label}</strong>
-                <span>{item.done ? 'Completed' : 'Pending'}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
-        <div className="inline-action-row">
-          <Link href={skossBootstrapRoutes.bootstrapStart} className="button-secondary compact-button">
-            Resume guided activation
-          </Link>
-          <a href="#suppliers" className="button-secondary compact-button">
-            Continue CSV imports
-          </a>
-        </div>
-      </section>
+      <OperationalOnboardingChecklist sections={identitySetup.instance.operationalOnboarding} />
 
       <section className="grid-two" id="business-setup">
         <article className="panel page-stack" id="customers-summary">
