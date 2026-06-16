@@ -37,17 +37,66 @@ import {
 import { moduleRegistry } from '@/lib/modules';
 import { getCurrentUserContext } from '@/lib/server/auth';
 import { isNonProductionMode } from '@/lib/server/runtime-mode';
-import type { AppData } from '@/lib/domain/types';
+import type { AppData, OnboardingSectionStatus, OperationalOnboardingSectionKey, OperationalOnboardingSections } from '@/lib/domain/types';
 
 function quoteLabel(label: string) {
   return `"${label}"`;
 }
 
 const persistence = getPersistenceGateway();
+const operationalOnboardingSections: OperationalOnboardingSectionKey[] = [
+  'business',
+  'team',
+  'customers',
+  'products',
+  'recipes',
+  'delivery',
+  'shifts',
+  'initialOrders',
+];
+const operationalOnboardingStatuses: OnboardingSectionStatus[] = ['not_started', 'in_progress', 'ready', 'skipped'];
+
+function buildFallbackOperationalOnboarding(): OperationalOnboardingSections {
+  return {
+    business: { status: 'not_started' },
+    team: { status: 'not_started' },
+    customers: { status: 'not_started' },
+    products: { status: 'not_started' },
+    recipes: { status: 'not_started' },
+    delivery: { status: 'not_started' },
+    shifts: { status: 'not_started' },
+    initialOrders: { status: 'not_started' },
+  };
+}
 
 async function getActorUserId(data: AppData) {
   const { currentUser } = await getCurrentUserContext(data);
   return currentUser?.id;
+}
+
+export async function updateOperationalOnboardingSectionAction(formData: FormData) {
+  const section = String(formData.get('section') ?? '') as OperationalOnboardingSectionKey;
+  const status = String(formData.get('status') ?? '') as OnboardingSectionStatus;
+
+  if (!operationalOnboardingSections.includes(section) || !operationalOnboardingStatuses.includes(status)) {
+    redirect('/admin/setup?section=onboarding&error=' + encodeURIComponent('Choose a valid onboarding section status.'));
+  }
+
+  const now = new Date().toISOString();
+  await persistence.write(({ instance }) => {
+    const current = instance.getInstanceState();
+    instance.updateInstanceState({
+      ...current,
+      operationalOnboarding: {
+        ...buildFallbackOperationalOnboarding(),
+        ...(current.operationalOnboarding ?? {}),
+        [section]: { status, updatedAt: now },
+      },
+    });
+  });
+
+  revalidateAllWorkspaces();
+  redirect('/admin/setup?section=onboarding&saved=onboarding-section');
 }
 
 function revalidateAllWorkspaces() {

@@ -41,16 +41,16 @@ If the runtime mode is unclear in `/entry`, stop the rehearsal and inspect envir
    - Failure signs: demo mode appears active when preparing a real rehearsal, or guided activation is unavailable on a clean instance.
 
 2. Run `/bootstrap`.
-   - Expected: guided activation allows admin creation and workspace basics. Optional setup can remain incomplete.
-   - Failure signs: bootstrap is locked even though the instance is clean, or setup cannot create/recover an admin user.
+   - Expected: required activation creates only the owner/admin account, language, clean real data mode, business identity, preset/profile, and confirmation. Operational onboarding continues after sign-in.
+   - Failure signs: bootstrap is locked even though the instance is clean, setup cannot create/recover an admin user, or the real path looks like a demo-data wizard.
 
 3. Create or recover admin access.
    - Expected: a working admin account can sign in after activation.
    - Failure signs: no active admin user is detected, login loops back to `/entry`, or recovery is needed in `production` mode.
 
-4. Confirm business and workspace setup in `/admin/setup`.
-   - Expected: business identity, workspace preferences, customers, and basic catalog setup are visible without requiring procurement or inventory setup.
-   - Failure signs: a user must complete suppliers, raw materials, recipes, costing, or inventory before order capture.
+4. Confirm operational onboarding in `/admin/setup?section=onboarding`.
+   - Expected: the checklist shows business, team, shifts, customers, products, recipes, delivery, and initial orders with section status, configure actions, skip/return-later behavior, and honest import placeholders.
+   - Failure signs: skipped sections appear complete, imports pretend to be implemented, or order capture is blocked by suppliers, raw materials, recipes, costing, or inventory.
 
 5. Confirm customers in `/customers`.
    - Expected: existing customers can be reviewed or a first real customer can be added.
@@ -125,7 +125,7 @@ The first local deploy rehearsal should not attempt to validate:
 - Confirm the selected runtime mode and persistence mode are documented for the deployment target.
 - Define a concrete manual backup/export procedure until a user-facing export flow exists.
 - Verify admin recovery expectations in `production` mode.
-- Verify demo seed data is not mixed with real rehearsal records.
+- Verify demo seed data is not mixed with real rehearsal records. A clean real activation should keep only the activated owner/admin account and structural preferences, with empty customers, products, orders, recurring templates, WIP, activities, destinations, suppliers, recipes, and demo team users.
 
 ## Recommended Next PR
 

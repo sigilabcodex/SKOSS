@@ -9,6 +9,7 @@ import type {
   Order,
   OrderLine,
   OnboardingProgress,
+  OperationalOnboardingSections,
   Recipe,
   RecurringTemplate,
   User,
@@ -397,6 +398,17 @@ function hydrateStore(rawData: AppData): AppData {
   const users = (rawData.users ?? []).map((user) => normalizeUser(user as Partial<User> & { email?: string; role?: string }, rawData.workspace.id));
   const hasAdminUser = users.some((user) => user.active && (user.roles?.includes('owner_admin') || user.role === 'owner_admin'));
   const onboardingCompleted = rawData.preferences?.onboardingCompleted ?? false;
+  const operationalOnboarding: OperationalOnboardingSections = {
+    business: { status: rawData.instance?.onboardingProgress?.workspaceBasics ? 'ready' : 'not_started' },
+    team: { status: users.filter((user) => user.active).length > 1 ? 'ready' : 'not_started' },
+    customers: { status: (rawData.customers ?? []).length > 0 ? 'ready' : 'not_started' },
+    products: { status: (rawData.products ?? []).length > 0 ? 'ready' : 'not_started' },
+    recipes: { status: (rawData.recipes ?? []).length > 0 ? 'ready' : 'not_started' },
+    delivery: { status: (rawData.destinations ?? []).length > 0 ? 'ready' : 'not_started' },
+    shifts: { status: rawData.instance?.onboardingProgress?.shifts || (rawData.shiftLogs ?? []).length > 0 ? 'ready' : 'not_started' },
+    initialOrders: { status: (rawData.orders ?? []).length > 0 ? 'ready' : 'not_started' },
+    ...(rawData.instance?.operationalOnboarding ?? {}),
+  };
   const instance: InstanceState = {
     initialized: rawData.instance?.initialized ?? users.length > 0,
     onboardingStatus: rawData.instance?.onboardingStatus
@@ -414,6 +426,7 @@ function hydrateStore(rawData: AppData): AppData {
       users: rawData.instance?.onboardingProgress?.users ?? users.length > 0,
       roles: rawData.instance?.onboardingProgress?.roles ?? hasAdminUser,
     },
+    operationalOnboarding,
     operatorOnboardingByUserId: rawData.instance?.operatorOnboardingByUserId ?? {},
     moduleStates: getModuleStateMap(preferences.preset, rawData.instance?.moduleStates),
   };
