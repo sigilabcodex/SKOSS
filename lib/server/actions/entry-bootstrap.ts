@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getCurrentUserContext, loggedOutSessionValue, sessionUserCookieName } from '@/lib/server/auth';
-import { getPersistenceGateway, readSeedAppData, readAppData, readPersistence, reseedRuntimeAppData, mutateAppData } from '@/lib/server/persistence';
+import { getPersistenceGateway, readSeedAppData, readAppData, readPersistence, mutateAppData } from '@/lib/server/persistence';
 import { hashPassword, verifyPassword } from '@/lib/server/passwords';
 import { isSupportedLocale, isSupportedPreset, localeCookieName, supportedLocales, presetCookieName, supportedPresets } from '@/lib/i18n/config';
 import { themeCookieName } from '@/lib/theme';
@@ -12,6 +12,7 @@ import { getDefaultWorkspaceForRole, isPrimaryWorkspaceSurface } from '@/lib/wor
 import { getRuntimeMode, isNonProductionMode } from '@/lib/server/runtime-mode';
 import type { AppData, EnvironmentType, OperationalOnboardingSections } from '@/lib/domain/types';
 import { detectInstanceGatewayState, shouldRouteToEntryGateway } from '@/lib/server/instance-entry';
+import { buildUninitializedLocalInstance } from '@/lib/server/instance-state';
 
 const supportedThemes = ['light', 'dark', 'system'] as const;
 const supportedOperatingModes = ['pickup', 'delivery', 'mixed'] as const;
@@ -110,12 +111,15 @@ function clearDemoOperationalRecordsForRealInstance(data: AppData) {
 
 export async function resetLocalRuntimeDataAction() {
   if (!isNonProductionMode()) {
-    redirect('/entry?error=' + encodeURIComponent('Local runtime reset is disabled in production mode.'));
+    redirect('/entry?error=' + encodeURIComponent('Local instance reset is disabled in production mode.'));
   }
 
-  await reseedRuntimeAppData();
+  const seedData = await readSeedAppData();
+  await mutateAppData(buildUninitializedLocalInstance(seedData));
+  const cookieStore = await cookies();
+  cookieStore.set(sessionUserCookieName, loggedOutSessionValue, { path: '/', maxAge: sessionMaxAgeSeconds, sameSite: 'lax' });
   revalidateAllWorkspaces();
-  redirect('/entry?saved=runtime-reset');
+  redirect('/entry?saved=instance-reset');
 }
 
 export async function launchDemoModeAction() {
@@ -124,21 +128,25 @@ export async function launchDemoModeAction() {
   }
 
   const data = await readSeedAppData();
-  await persistence.write(({ instance }) => {
-    instance.updateInstanceState({
+  await mutateAppData({
+    ...data,
+    instance: {
       ...data.instance,
       demoModeActive: true,
-      initialized: false,
-      onboardingStatus: 'not_started',
+      initialized: true,
+      onboardingStatus: 'completed',
       environmentType: 'demo',
-    });
-    instance.updatePreferences({
+    },
+    preferences: {
       ...data.preferences,
-      onboardingCompleted: false,
-    });
+      onboardingCompleted: true,
+    },
+    session: { currentUserId: undefined, lastLoginAt: undefined },
   });
+  const cookieStore = await cookies();
+  cookieStore.set(sessionUserCookieName, loggedOutSessionValue, { path: '/', maxAge: sessionMaxAgeSeconds, sameSite: 'lax' });
   revalidateAllWorkspaces();
-  redirect('/?demo=1');
+  redirect('/login?redirectTo=/?demo=1');
 }
 
 export async function recoverLocalAdminAccessAction() {
@@ -179,33 +187,17 @@ export async function recoverLocalAdminAccessAction() {
 
 export async function resetLocalUsersAndCredentialsAction() {
   if (!isNonProductionMode()) {
-    redirect('/entry?error=' + encodeURIComponent('Local user reset is disabled in production mode.'));
+    redirect('/entry?error=' + encodeURIComponent('Local session clear is disabled in production mode.'));
   }
 
-  const seedData = await readSeedAppData();
-  const data = await readAppData();
-  await persistence.write(({ users, instance }) => {
-    users.replaceAll(seedData.users);
-    instance.updateSessionState({
-      ...data.session,
-      currentUserId: undefined,
-      lastLoginAt: undefined,
-    });
-    instance.updateInstanceState({
-      ...data.instance,
-      initialized: true,
-      onboardingStatus: 'in_progress',
-    });
-    instance.updatePreferences({
-      ...data.preferences,
-      onboardingCompleted: false,
-    });
+  await persistence.write(({ instance }) => {
+    instance.setSessionUser(undefined);
   });
 
   const cookieStore = await cookies();
   cookieStore.set(sessionUserCookieName, loggedOutSessionValue, { path: '/', maxAge: sessionMaxAgeSeconds, sameSite: 'lax' });
   revalidateAllWorkspaces();
-  redirect('/entry?saved=users-reset');
+  redirect('/entry?saved=session-cleared');
 }
 
 export async function restoreInstanceFromBackupAction(formData: FormData) {
@@ -471,7 +463,7 @@ export async function saveBootstrapStepAction(formData: FormData) {
       raw.activities = data.activities;
     });
     revalidateAllWorkspaces();
-    redirect('/login?redirectTo=/admin/setup?section=onboarding');
+    redirect('/login?redirectTo=/admin/setup/onboarding');
   }
 
   await persistence.write(({ instance, users }) => {
@@ -585,7 +577,7 @@ export async function loginAction(formData: FormData) {
 
   if (gatewayState.onboardingIncomplete && (user.roles?.includes('owner_admin') || user.roles?.includes('shift_lead') || user.role === 'owner_admin' || user.role === 'shift_lead')) {
     revalidateAllWorkspaces();
-    redirect('/admin/setup?section=onboarding');
+    redirect('/admin/setup/onboarding');
   }
 
   revalidateAllWorkspaces();

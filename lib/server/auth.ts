@@ -7,10 +7,6 @@ export const sessionUserCookieName = 'skoss-user';
 export const loggedOutSessionValue = '__logged_out__';
 const sessionMaxAgeMs = 1000 * 60 * 60 * 24 * 14;
 
-function getFallbackUser(users: User[]) {
-  return users.find((user) => user.active) ?? users[0] ?? null;
-}
-
 export function resolveUserHomeWorkspace(user: User | null | undefined): WorkspaceSurface {
   if (!user) {
     return 'home';
@@ -48,7 +44,7 @@ export async function getCurrentUserContext(sourceData?: AppData) {
   const currentUser = requestedUserId === loggedOutSessionValue
     || sessionExpired
     ? null
-    : persisted.users.find((user) => user.id === sessionUserId && user.active) ?? getFallbackUser(persisted.users);
+    : persisted.users.find((user) => user.id === sessionUserId && user.active) ?? null;
   const visibleWorkspaces: WorkspaceSurface[] = currentUser ? getVisibleWorkspacesForRole(currentUser.role) : ['home'];
   const homeWorkspace = resolveUserHomeWorkspace(currentUser);
 

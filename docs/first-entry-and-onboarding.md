@@ -70,7 +70,7 @@ Current routing behavior:
 
 - fresh or missing-admin state -> `/entry`
 - no session user -> `/entry` then sign-in path
-- onboarding incomplete + admin/manager login -> `/setup?section=business-setup`
+- onboarding incomplete + admin/manager login -> `/admin/setup/onboarding`
 - returning user with valid state -> workspace home flow
 
 Goal: predictable routing with small condition sets.
@@ -79,7 +79,7 @@ Goal: predictable routing with small condition sets.
 
 From gateway, **Start a new kitchen** routes to required activation (`/bootstrap`). Activation is intentionally short: owner/admin account, language, clean real data mode, business identity, preset/profile, and confirmation.
 
-After activation, admins continue from `/admin/setup?section=onboarding`. Operational onboarding is section-based and resumable. Section statuses are `not_started`, `in_progress`, `ready`, and `skipped`. Skipped sections remain visible as deferred work, not completed work.
+After activation, admins continue from `/admin/setup/onboarding`. Operational onboarding is section-based and resumable. Each chapter opens a focused setup route instead of rendering the full setup system on one page. Section statuses are `not_started`, `in_progress`, `ready`, and `skipped`. Skipped sections remain visible as deferred work, not completed work.
 
 Tracked operational sections are business, team, shifts, customers, products, recipes, delivery/destinations, and initial orders.
 
