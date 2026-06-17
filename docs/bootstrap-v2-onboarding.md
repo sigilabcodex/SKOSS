@@ -17,7 +17,7 @@ Demo mode and restore mode remain separate choices from the entry gateway. A cle
 
 ## Resumable operational onboarding
 
-After activation, admins continue from a section checklist. Each section can be configured now, skipped temporarily, marked ready, and returned to later.
+After activation, admins continue from `/admin/setup/onboarding`, a section checklist. Each section can be configured now, skipped temporarily, marked ready, and returned to later. The overview renders only the checklist and readiness summary; chapter content opens on focused setup pages.
 
 Tracked section states are:
 
@@ -28,7 +28,7 @@ Tracked section states are:
 
 `skipped` means intentionally deferred. It is not the same as complete.
 
-Current sections are:
+Current onboarding chapters are:
 
 - business profile
 - team and roles
@@ -49,7 +49,32 @@ Customer data can grow to include person/business type, alias, organization, con
 
 Product data can grow to include name, category, description, unit, presentation, variant, active state, optional price, and future recipe/component relations.
 
-Imports should use a reusable CSV mapping architecture for customers, team, products, and later initial orders. This pass only shows honest placeholders where import support belongs; it does not implement format-specific importers.
+Imports should use a reusable CSV mapping architecture for customers, team, products, and later initial orders. Until implemented, import controls must be disabled or clearly marked as coming later.
+
+Future functional import screens should follow this pattern:
+
+1. Download CSV template
+2. Upload file
+3. Map columns
+4. Preview rows and validation warnings
+5. Confirm import
+
+## Setup route structure
+
+Permanent setup pages are focused routes, not one long tab-like page:
+
+- `/admin/setup/onboarding`
+- `/admin/setup/business`
+- `/admin/setup/customers`
+- `/admin/setup/users`
+- `/admin/setup/products`
+- `/admin/setup/suppliers`
+- `/admin/setup/materials`
+- `/admin/setup/recipes`
+- `/admin/setup/costing`
+- `/admin/setup/system`
+
+Legacy query URLs such as `/admin/setup?section=products` redirect to the matching focused route.
 
 ## Non-goals for this pass
 

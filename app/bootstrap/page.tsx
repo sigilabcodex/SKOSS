@@ -26,6 +26,7 @@ export default async function BootstrapPage({
   const step = bootstrapStep(Number(params?.step ?? 1));
   const progress = Math.round((step / totalSteps) * 100);
   const adminUser = data.users.find((user) => user.role === 'owner_admin' || user.roles?.includes('owner_admin'));
+  const initialBusinessName = data.instance.demoModeActive || data.workspace.name.toLowerCase().includes('demo') ? '' : data.workspace.name;
   const isRequiredStep = requiredSteps.has(step);
 
   return (
@@ -93,7 +94,7 @@ export default async function BootstrapPage({
             <div className="grid-two">
               <label>
                 <span className="field-heading">Business name <span className="setup-required-mark" aria-hidden="true">*</span></span>
-                <input name="businessName" defaultValue={data.workspace.name} required />
+                <input name="businessName" defaultValue={initialBusinessName} placeholder="Your kitchen or bakery" required />
               </label>
               <TimezoneSelect defaultValue={data.workspace.timezone || 'UTC'} />
             </div>

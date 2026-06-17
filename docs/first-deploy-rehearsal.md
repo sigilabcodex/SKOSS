@@ -48,7 +48,7 @@ If the runtime mode is unclear in `/entry`, stop the rehearsal and inspect envir
    - Expected: a working admin account can sign in after activation.
    - Failure signs: no active admin user is detected, login loops back to `/entry`, or recovery is needed in `production` mode.
 
-4. Confirm operational onboarding in `/admin/setup?section=onboarding`.
+4. Confirm operational onboarding in `/admin/setup/onboarding`.
    - Expected: the checklist shows business, team, shifts, customers, products, recipes, delivery, and initial orders with section status, configure actions, skip/return-later behavior, and honest import placeholders.
    - Failure signs: skipped sections appear complete, imports pretend to be implemented, or order capture is blocked by suppliers, raw materials, recipes, costing, or inventory.
 
@@ -56,7 +56,7 @@ If the runtime mode is unclear in `/entry`, stop the rehearsal and inspect envir
    - Expected: existing customers can be reviewed or a first real customer can be added.
    - Failure signs: customer setup only shows demo customers without clear route to real records.
 
-6. Confirm basic products in `/admin/setup?section=products#products`.
+6. Confirm basic products in `/admin/setup/products`.
    - Expected: sellable products can be reviewed, created, or marked active/inactive with simple labels.
    - Failure signs: order capture requires recipes, costing, SKU/barcode setup, procurement, or inventory data.
 

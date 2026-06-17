@@ -112,8 +112,8 @@ export default async function EntryGatewayPage({
           Local admin access reset for <strong>{params.recoveryUser ?? 'admin'}</strong>. Temporary password: <code className="inline-code">skoss-local-admin</code>.
         </p>
       ) : null}
-      {params?.saved === 'users-reset' ? <p className="inline-success">Local users reset from seed data.</p> : null}
-      {params?.saved === 'runtime-reset' ? <p className="inline-success">Local runtime data reset from seed data.</p> : null}
+      {params?.saved === 'session-cleared' ? <p className="inline-success">Local session cleared. Existing users and instance data were preserved.</p> : null}
+      {params?.saved === 'instance-reset' ? <p className="inline-success">Local instance destroyed and returned to an uninitialized state.</p> : null}
 
       {state.hasInstance ? (
         <section className="panel page-stack">
@@ -204,16 +204,16 @@ export default async function EntryGatewayPage({
           </div>
           <div className="inline-action-row">
             <form action={resetLocalRuntimeDataAction}>
-              <button type="submit" className="button-secondary">Reset runtime data</button>
+              <button type="submit" className="button-secondary">Destroy local instance</button>
             </form>
             <form action={resetLocalUsersAndCredentialsAction}>
-              <button type="submit" className="button-secondary">Reset users/admin credentials</button>
+              <button type="submit" className="button-secondary">Clear local session</button>
             </form>
             <form action={launchDemoModeAction}>
-              <button type="submit" className="button-secondary">Reload demo data</button>
+              <button type="submit" className="button-secondary">Load initialized demo data</button>
             </form>
           </div>
-          <p className="inline-warning">These actions are destructive and intended only for local development and testing.</p>
+          <p className="inline-warning">Destroy local instance is destructive. Demo load replaces runtime data with initialized demo records. Session clear only logs out.</p>
         </section>
       ) : null}
 

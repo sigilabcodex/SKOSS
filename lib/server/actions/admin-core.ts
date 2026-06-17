@@ -23,7 +23,7 @@ import {
   validateSupplierPriceEntryForm,
   validateUserForm,
 } from '@/lib/server/demo-data';
-import { getPersistenceGateway, readAppData, readPersistence, mutateAppData, reseedRuntimeAppData } from '@/lib/server/persistence';
+import { getPersistenceGateway, readAppData, readPersistence, mutateAppData, readSeedAppData } from '@/lib/server/persistence';
 import { appendActivity } from '@/lib/server/activity';
 import { hashPassword } from '@/lib/server/passwords';
 import {
@@ -37,13 +37,38 @@ import {
 import { moduleRegistry } from '@/lib/modules';
 import { getCurrentUserContext } from '@/lib/server/auth';
 import { isNonProductionMode } from '@/lib/server/runtime-mode';
-import type { AppData, OnboardingSectionStatus, OperationalOnboardingSectionKey, OperationalOnboardingSections } from '@/lib/domain/types';
+import { withDerivedTeamOnboarding } from '@/lib/server/instance-state';
+import type { ActivityEntry, AppData, OnboardingSectionStatus, OperationalOnboardingSectionKey, OperationalOnboardingSections, User } from '@/lib/domain/types';
 
 function quoteLabel(label: string) {
   return `"${label}"`;
 }
 
 const persistence = getPersistenceGateway();
+
+function createActivityEntry(entry: Omit<ActivityEntry, 'id' | 'timestamp'>): ActivityEntry {
+  return {
+    id: 'activity-' + crypto.randomUUID(),
+    timestamp: new Date().toISOString(),
+    ...entry,
+  };
+}
+
+function hasOwnerAdminRole(user: Pick<User, 'role' | 'roles'>) {
+  return user.role === 'owner_admin' || user.roles?.includes('owner_admin');
+}
+
+function wouldRemoveLastOwnerAdmin(existing: User, nextUser: User, users: User[]) {
+  if (!existing.active || !hasOwnerAdminRole(existing)) {
+    return false;
+  }
+
+  if (nextUser.active && hasOwnerAdminRole(nextUser)) {
+    return false;
+  }
+
+  return !users.some((user) => user.id !== existing.id && user.active && hasOwnerAdminRole(user));
+}
 const operationalOnboardingSections: OperationalOnboardingSectionKey[] = [
   'business',
   'team',
@@ -79,7 +104,7 @@ export async function updateOperationalOnboardingSectionAction(formData: FormDat
   const status = String(formData.get('status') ?? '') as OnboardingSectionStatus;
 
   if (!operationalOnboardingSections.includes(section) || !operationalOnboardingStatuses.includes(status)) {
-    redirect('/admin/setup?section=onboarding&error=' + encodeURIComponent('Choose a valid onboarding section status.'));
+    redirect('/admin/setup/onboarding?error=' + encodeURIComponent('Choose a valid onboarding section status.'));
   }
 
   const now = new Date().toISOString();
@@ -96,7 +121,7 @@ export async function updateOperationalOnboardingSectionAction(formData: FormDat
   });
 
   revalidateAllWorkspaces();
-  redirect('/admin/setup?section=onboarding&saved=onboarding-section');
+  redirect('/admin/setup/onboarding?saved=onboarding-section');
 }
 
 function revalidateAllWorkspaces() {
@@ -122,12 +147,27 @@ function shouldAllowEmpty(formData: FormData) {
 
 export async function resetDemoWorkspaceAction() {
   if (!isNonProductionMode()) {
-    redirect('/admin/setup?error=' + encodeURIComponent('Demo reset is disabled in production mode.'));
+    redirect('/admin/setup/system?error=' + encodeURIComponent('Demo reset is disabled in production mode.'));
   }
 
-  await reseedRuntimeAppData();
+  const seedData = await readSeedAppData();
+  await mutateAppData({
+    ...seedData,
+    instance: {
+      ...seedData.instance,
+      initialized: true,
+      onboardingStatus: 'completed',
+      demoModeActive: true,
+      environmentType: 'demo',
+    },
+    preferences: {
+      ...seedData.preferences,
+      onboardingCompleted: true,
+    },
+    session: { currentUserId: undefined, lastLoginAt: undefined },
+  });
   revalidateAllWorkspaces();
-  redirect('/admin/setup?saved=demo-reset');
+  redirect('/admin/setup/system?saved=demo-reset');
 }
 
 export async function updateModuleRegistryAction(formData: FormData) {
@@ -153,7 +193,7 @@ export async function createUserAction(formData: FormData) {
   const context = await readPersistence();
   const data = context.raw;
   const actorUserId = await getActorUserId(data);
-  const redirectTo = resolveRedirectTo(formData, '/admin/setup');
+  const redirectTo = resolveRedirectTo(formData, '/admin/setup/users');
   const allowEmpty = shouldAllowEmpty(formData);
   const values = normalizeUserForm(formData);
   if (allowEmpty && !values.displayName.trim() && !values.loginIdentifier.trim()) {
@@ -162,7 +202,7 @@ export async function createUserAction(formData: FormData) {
   const error = validateUserForm(values, data);
 
   if (error) {
-    redirect(`${redirectTo}?error=${encodeURIComponent(error)}`);
+    redirect(redirectTo + '?error=' + encodeURIComponent(error));
   }
 
   const user = buildUserRecord(values, data);
@@ -170,27 +210,25 @@ export async function createUserAction(formData: FormData) {
   user.passwordUpdatedAt = new Date().toISOString();
   user.mustChangePassword = !values.password?.trim();
   const createdOwnerAdmin = user.roles.includes('owner_admin') || user.role === 'owner_admin';
-  appendActivity(data, {
+  const activity = createActivityEntry({
     entityType: 'user',
     entityId: user.id,
     action: 'created',
     userId: actorUserId,
-    summary: `User ${quoteLabel(user.displayName)} created.`,
+    summary: 'User ' + quoteLabel(user.displayName) + ' created.',
   });
+
   await persistence.write(({ raw, instance, users }) => {
     users.upsert(user);
+    const nextUsers = users.list();
     if (createdOwnerAdmin) {
       instance.setInitialized(true);
-      instance.updateOnboardingProgress({
-        adminAccount: true,
-        roles: true,
-        users: true,
-      });
     }
-    raw.activities = data.activities;
+    instance.updateInstanceState(withDerivedTeamOnboarding(instance.getInstanceState(), nextUsers));
+    raw.activities = [activity, ...raw.activities];
   });
   revalidateAllWorkspaces();
-  redirect(`${redirectTo}?saved=user`);
+  redirect(redirectTo + '?saved=user');
 }
 
 export async function updateUserAction(userId: string, formData: FormData) {
@@ -199,50 +237,55 @@ export async function updateUserAction(userId: string, formData: FormData) {
   const existing = context.users.getById(userId);
 
   if (!existing) {
-    redirect('/admin/setup?error=missing-user');
+    redirect('/admin/setup/users?error=missing-user');
   }
 
   const values = normalizeUserForm(formData);
+  if (formData.getAll('roles').length === 0) {
+    values.roles = existing.roles.length > 0 ? existing.roles : [existing.role];
+  }
   const error = validateUserForm(values, data, userId);
 
   if (error) {
-    redirect(`/admin/setup?user=${userId}&error=${encodeURIComponent(error)}`);
+    redirect('/admin/setup/users?user=' + userId + '&error=' + encodeURIComponent(error));
   }
 
   const user = buildUserRecord(values, data, existing);
+  if (wouldRemoveLastOwnerAdmin(existing, user, data.users)) {
+    redirect('/admin/setup/users?user=' + userId + '&error=' + encodeURIComponent('At least one active owner/admin is required.'));
+  }
+
   if (values.resetPassword || values.password?.trim()) {
     user.passwordHash = hashPassword(values.password?.trim() || 'skoss-demo');
     user.passwordUpdatedAt = new Date().toISOString();
     user.mustChangePassword = !values.password?.trim();
   }
-  appendActivity(data, {
+
+  const activity = createActivityEntry({
     entityType: 'user',
     entityId: user.id,
     action: existing.active !== user.active ? 'status_changed' : 'updated',
     userId: data.session.currentUserId,
     summary: existing.active !== user.active
-      ? `User ${quoteLabel(user.displayName)} marked as ${user.active ? 'active' : 'inactive'}.`
-      : `User ${quoteLabel(user.displayName)} updated.`,
+      ? 'User ' + quoteLabel(user.displayName) + ' marked as ' + (user.active ? 'active' : 'inactive') + '.'
+      : 'User ' + quoteLabel(user.displayName) + ' updated.',
   });
 
   const wasSessionUser = data.session.currentUserId === userId;
   const nextSessionUserId = data.users.find((entry) => entry.active && entry.id !== userId)?.id;
 
-  if (!user.active && wasSessionUser) {
-    data.session.currentUserId = nextSessionUserId;
-  }
-
   await persistence.write(({ raw, instance, users }) => {
     users.upsert(user);
+    const nextUsers = users.list();
     if (!user.active && wasSessionUser) {
       instance.setSessionUser(nextSessionUserId, data.session.lastLoginAt);
     }
-    raw.activities = data.activities;
+    instance.updateInstanceState(withDerivedTeamOnboarding(instance.getInstanceState(), nextUsers));
+    raw.activities = [activity, ...raw.activities];
   });
   revalidateAllWorkspaces();
-  redirect('/admin/setup?saved=user');
+  redirect('/admin/setup/users?saved=user');
 }
-
 
 export async function createProductAction(formData: FormData) {
   const context = await readPersistence();
@@ -273,7 +316,7 @@ export async function createProductAction(formData: FormData) {
     raw.activities = data.activities;
   });
   revalidateAllWorkspaces();
-  redirect(`${redirectTo}?saved=product&productSetup=${product.id}#products`);
+  redirect(`${redirectTo}?saved=product&productSetup=${product.id}`);
 }
 
 export async function updateProductAction(productId: string, formData: FormData) {
@@ -282,14 +325,14 @@ export async function updateProductAction(productId: string, formData: FormData)
   const existing = context.catalog.getProductById(productId);
 
   if (!existing) {
-    redirect('/admin/setup?error=missing-product#products');
+    redirect('/admin/setup/products?error=missing-product');
   }
 
   const values = normalizeProductForm(formData);
   const error = validateProductForm(values, data, productId);
 
   if (error) {
-    redirect(`/admin/setup?productSetup=${productId}&error=${encodeURIComponent(error)}#products`);
+    redirect(`/admin/setup/products?productSetup=${productId}&error=${encodeURIComponent(error)}`);
   }
 
   const actorUserId = await getActorUserId(data);
@@ -308,7 +351,7 @@ export async function updateProductAction(productId: string, formData: FormData)
     raw.activities = data.activities;
   });
   revalidateAllWorkspaces();
-  redirect(`/admin/setup?saved=product&productSetup=${product.id}#products`);
+  redirect(`/admin/setup/products?saved=product&productSetup=${product.id}`);
 }
 
 export async function createSupplierAction(formData: FormData) {

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { OperationalOnboardingSectionKey, OperationalOnboardingSections, OnboardingSectionStatus } from '@/lib/domain/types';
 import { updateOperationalOnboardingSectionAction } from '@/lib/server/actions';
 
@@ -15,27 +16,27 @@ const sectionConfigs: SectionConfig[] = [
     key: 'business',
     title: 'Business profile',
     description: 'Business identity, contact details, hours, and fulfillment notes.',
-    configureHref: '/admin/setup?section=preferences-system#preferences-system',
+    configureHref: '/admin/setup/business',
     minimum: true,
   },
   {
     key: 'team',
     title: 'Team and roles',
     description: 'People who sign in, practical roles, active state, and default workspaces.',
-    configureHref: '/admin/setup?section=users#users',
+    configureHref: '/admin/setup/users',
     importPlaceholder: 'Team CSV later',
   },
   {
     key: 'shifts',
     title: 'Shifts',
     description: 'Working rhythm, handoff expectations, and shift ownership.',
-    configureHref: '/handoff',
+    configureHref: '/admin/setup/business',
   },
   {
     key: 'customers',
     title: 'Customers',
     description: 'Repeat customers, contact details, delivery notes, and preferences.',
-    configureHref: '/customers',
+    configureHref: '/admin/setup/customers',
     importPlaceholder: 'Customer CSV later',
     minimum: true,
   },
@@ -43,7 +44,7 @@ const sectionConfigs: SectionConfig[] = [
     key: 'products',
     title: 'Products',
     description: 'Sellable product names, units, categories, variants, and active state.',
-    configureHref: '/admin/setup?section=products#products',
+    configureHref: '/admin/setup/products',
     importPlaceholder: 'Product CSV later',
     minimum: true,
   },
@@ -51,13 +52,13 @@ const sectionConfigs: SectionConfig[] = [
     key: 'recipes',
     title: 'Recipes',
     description: 'Recipe/component relationships and production notes when the catalog is ready.',
-    configureHref: '/admin/setup?section=recipes#recipes',
+    configureHref: '/admin/setup/recipes',
   },
   {
     key: 'delivery',
     title: 'Delivery and destinations',
     description: 'Pickup, counter, delivery stops, couriers, and dispatch notes.',
-    configureHref: '/admin/setup?section=business-setup#customers-summary',
+    configureHref: '/admin/setup/business',
   },
   {
     key: 'initialOrders',
@@ -119,14 +120,16 @@ export function OperationalOnboardingChecklist({ sections }: { sections?: Operat
         {sectionConfigs.map((section) => {
           const status = getSectionStatus(sections, section.key);
           return (
-            <li key={section.key} className="list-with-actions">
-              <div>
-                <strong>{section.title}</strong>
-                <span>{section.description}</span>
-                <span className="helper-text">Status: {getStatusLabel(status)}</span>
+            <li key={section.key} className="onboarding-checklist-item">
+              <div className="onboarding-checklist-main">
+                <div>
+                  <strong>{section.title}</strong>
+                  <span>{section.description}</span>
+                </div>
+                <span className={`summary-pill onboarding-status-pill is-${status}`}>{getStatusLabel(status)}</span>
               </div>
-              <div className="inline-action-row">
-                <a href={section.configureHref} className="button-secondary compact-button">Configure</a>
+              <div className="onboarding-checklist-actions">
+                <Link href={{ pathname: section.configureHref }} className="button-secondary compact-button">Configure</Link>
                 {section.importPlaceholder ? (
                   <button type="button" className="button-secondary compact-button" disabled>{section.importPlaceholder}</button>
                 ) : null}
