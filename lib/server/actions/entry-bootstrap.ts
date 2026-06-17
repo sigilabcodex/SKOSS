@@ -13,6 +13,7 @@ import { getRuntimeMode, isNonProductionMode } from '@/lib/server/runtime-mode';
 import type { AppData, EnvironmentType, OperationalOnboardingSections } from '@/lib/domain/types';
 import { detectInstanceGatewayState, shouldRouteToEntryGateway } from '@/lib/server/instance-entry';
 import { buildUninitializedLocalInstance } from '@/lib/server/instance-state';
+import { getOperationalOnboardingProgress, getOperationalOnboardingRoute } from '@/lib/server/operational-onboarding';
 
 const supportedThemes = ['light', 'dark', 'system'] as const;
 const supportedOperatingModes = ['pickup', 'delivery', 'mixed'] as const;
@@ -463,7 +464,7 @@ export async function saveBootstrapStepAction(formData: FormData) {
       raw.activities = data.activities;
     });
     revalidateAllWorkspaces();
-    redirect('/login?redirectTo=/admin/setup/onboarding');
+    redirect('/login?redirectTo=/admin/onboarding/intro');
   }
 
   await persistence.write(({ instance, users }) => {
@@ -575,9 +576,19 @@ export async function loginAction(formData: FormData) {
     redirect('/entry');
   }
 
-  if (gatewayState.onboardingIncomplete && (user.roles?.includes('owner_admin') || user.roles?.includes('shift_lead') || user.role === 'owner_admin' || user.role === 'shift_lead')) {
+  const canManageOnboarding = user.roles?.includes('owner_admin') || user.roles?.includes('shift_lead') || user.role === 'owner_admin' || user.role === 'shift_lead';
+
+  if (gatewayState.onboardingIncomplete && canManageOnboarding) {
     revalidateAllWorkspaces();
-    redirect('/admin/setup/onboarding');
+    redirect('/admin/onboarding/intro');
+  }
+
+  if (!gatewayState.demoModeActive && canManageOnboarding && (redirectTo === '/' || redirectTo === '/admin/setup/onboarding')) {
+    const progress = getOperationalOnboardingProgress(data);
+    if (!progress.minimumReady || progress.incomplete.length > 0) {
+      revalidateAllWorkspaces();
+      redirect(getOperationalOnboardingRoute(data));
+    }
   }
 
   revalidateAllWorkspaces();

@@ -38,6 +38,7 @@ import { moduleRegistry } from '@/lib/modules';
 import { getCurrentUserContext } from '@/lib/server/auth';
 import { isNonProductionMode } from '@/lib/server/runtime-mode';
 import { withDerivedTeamOnboarding } from '@/lib/server/instance-state';
+import { deriveOperationalOnboardingSections, operationalOnboardingChapters } from '@/lib/server/operational-onboarding';
 import type { ActivityEntry, AppData, OnboardingSectionStatus, OperationalOnboardingSectionKey, OperationalOnboardingSections, User } from '@/lib/domain/types';
 
 function quoteLabel(label: string) {
@@ -69,17 +70,8 @@ function wouldRemoveLastOwnerAdmin(existing: User, nextUser: User, users: User[]
 
   return !users.some((user) => user.id !== existing.id && user.active && hasOwnerAdminRole(user));
 }
-const operationalOnboardingSections: OperationalOnboardingSectionKey[] = [
-  'business',
-  'team',
-  'customers',
-  'products',
-  'recipes',
-  'delivery',
-  'shifts',
-  'initialOrders',
-];
-const operationalOnboardingStatuses: OnboardingSectionStatus[] = ['not_started', 'in_progress', 'ready', 'skipped'];
+const operationalOnboardingSections = operationalOnboardingChapters.map((chapter) => chapter.key);
+const operationalOnboardingStatuses: OnboardingSectionStatus[] = ['not_started', 'in_progress', 'skipped'];
 
 function buildFallbackOperationalOnboarding(): OperationalOnboardingSections {
   return {
@@ -102,9 +94,10 @@ async function getActorUserId(data: AppData) {
 export async function updateOperationalOnboardingSectionAction(formData: FormData) {
   const section = String(formData.get('section') ?? '') as OperationalOnboardingSectionKey;
   const status = String(formData.get('status') ?? '') as OnboardingSectionStatus;
+  const redirectTo = resolveRedirectTo(formData, '/admin/setup/onboarding');
 
   if (!operationalOnboardingSections.includes(section) || !operationalOnboardingStatuses.includes(status)) {
-    redirect('/admin/setup/onboarding?error=' + encodeURIComponent('Choose a valid onboarding section status.'));
+    redirect(redirectTo + '?error=' + encodeURIComponent('Choose a valid onboarding section status.'));
   }
 
   const now = new Date().toISOString();
@@ -121,7 +114,41 @@ export async function updateOperationalOnboardingSectionAction(formData: FormDat
   });
 
   revalidateAllWorkspaces();
-  redirect('/admin/setup/onboarding?saved=onboarding-section');
+  revalidatePath('/admin/onboarding');
+  redirect(redirectTo);
+}
+
+
+export async function continueOperationalOnboardingSectionAction(formData: FormData) {
+  const section = String(formData.get('section') ?? '') as OperationalOnboardingSectionKey;
+  const redirectTo = resolveRedirectTo(formData, '/admin/onboarding');
+
+  if (!operationalOnboardingSections.includes(section)) {
+    redirect(redirectTo + '?error=' + encodeURIComponent('Choose a valid onboarding section.'));
+  }
+
+  const context = await readPersistence();
+  const derived = deriveOperationalOnboardingSections(context.raw);
+  const currentStatus = derived[section].status;
+
+  if (currentStatus === 'not_started' || currentStatus === 'in_progress') {
+    const now = new Date().toISOString();
+    await persistence.write(({ instance }) => {
+      const current = instance.getInstanceState();
+      instance.updateInstanceState({
+        ...current,
+        operationalOnboarding: {
+          ...buildFallbackOperationalOnboarding(),
+          ...(current.operationalOnboarding ?? {}),
+          [section]: { status: 'in_progress', updatedAt: now },
+        },
+      });
+    });
+  }
+
+  revalidateAllWorkspaces();
+  revalidatePath('/admin/onboarding');
+  redirect(redirectTo);
 }
 
 function revalidateAllWorkspaces() {

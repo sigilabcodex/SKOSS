@@ -30,6 +30,7 @@ import { getVisibleWorkspacesForRole } from '@/lib/workspaces';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import { OperationalOnboardingChecklist } from '@/components/setup/operational-onboarding-checklist';
 import { getRuntimeMode, isNonProductionMode } from '@/lib/server/runtime-mode';
+import { deriveOperationalOnboardingSections } from '@/lib/server/operational-onboarding';
 
 const basicUnits = [
   'g',
@@ -420,6 +421,7 @@ export async function AdminSetupPage({
   const hasImportFeedback =
     params?.saved === 'import' && params?.importedEntity;
   const setupSection = activeSection;
+  const derivedOperationalOnboarding = deriveOperationalOnboardingSections(data);
   const sectionNavItems: Array<{ key: SetupSection; label: string }> = [
     { key: 'onboarding', label: 'Onboarding' },
     { key: 'business', label: t('setup.sections.businessSetup') },
@@ -437,7 +439,7 @@ export async function AdminSetupPage({
   const previousSection = activeSectionIndex > 0 ? sectionNavItems[activeSectionIndex - 1] : null;
   const nextSection = activeSectionIndex >= 0 && activeSectionIndex < sectionNavItems.length - 1 ? sectionNavItems[activeSectionIndex + 1] : null;
   const onboardingSectionKey = setupSectionOnboardingMap[activeSection];
-  const onboardingSectionStatus = onboardingSectionKey ? identitySetup.instance.operationalOnboarding?.[onboardingSectionKey]?.status ?? 'not_started' : undefined;
+  const onboardingSectionStatus = onboardingSectionKey ? derivedOperationalOnboarding[onboardingSectionKey]?.status ?? 'not_started' : undefined;
 
   return (
     <div className="page-stack">
@@ -524,12 +526,8 @@ export async function AdminSetupPage({
                 <form action={updateOperationalOnboardingSectionAction}>
                   <input type="hidden" name="section" value={onboardingSectionKey} />
                   <input type="hidden" name="status" value="skipped" />
+                  <input type="hidden" name="redirectTo" value={`/admin/setup/${activeSection}?saved=onboarding-section`} />
                   <button type="submit" className="button-ghost compact-button">Skip for now</button>
-                </form>
-                <form action={updateOperationalOnboardingSectionAction}>
-                  <input type="hidden" name="section" value={onboardingSectionKey} />
-                  <input type="hidden" name="status" value="ready" />
-                  <button type="submit" className="button-secondary compact-button">Mark ready</button>
                 </form>
               </>
             ) : null}
@@ -538,7 +536,7 @@ export async function AdminSetupPage({
       ) : null}
 
       {activeSection === 'onboarding' ? (
-        <OperationalOnboardingChecklist sections={identitySetup.instance.operationalOnboarding} />
+        <OperationalOnboardingChecklist sections={derivedOperationalOnboarding} t={t} />
       ) : null}
 
       {activeSection === 'business' ? (

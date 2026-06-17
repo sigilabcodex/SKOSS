@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import type { AppData, User } from '@/lib/domain/types';
+import type { AppData, Customer, Destination, Order, Product, Recipe, User } from '@/lib/domain/types';
 import { buildUserRecord, normalizeUserForm } from '@/lib/server/demo-data';
 import { hashPassword, verifyPassword } from '@/lib/server/passwords';
 import {
@@ -8,6 +8,12 @@ import {
   deriveTeamOnboardingStatus,
   withDerivedTeamOnboarding,
 } from '@/lib/server/instance-state';
+import {
+  deriveOperationalOnboardingSections,
+  getOperationalOnboardingProgress,
+  getOperationalOnboardingRoute,
+} from '@/lib/server/operational-onboarding';
+import { getRuntimeModeLabel } from '@/lib/server/runtime-mode';
 
 const now = '2026-06-17T00:00:00.000Z';
 
@@ -97,3 +103,113 @@ assert.equal(reset.instance.demoModeActive, false);
 assert.equal(reset.users.length, 0);
 assert.equal(reset.customers.length, 0);
 assert.equal(reset.session.currentUserId, undefined);
+
+
+const customer: Customer = {
+  id: 'customer-real',
+  displayName: 'Real Customer',
+  active: true,
+  createdAt: now,
+  updatedAt: now,
+};
+
+const product: Product = {
+  id: 'product-real',
+  name: 'Sourdough loaf',
+  defaultUnit: 'piece',
+  active: true,
+  variants: [],
+};
+
+const destination: Destination = {
+  id: 'destination-real',
+  name: 'Front counter',
+  kind: 'pickup',
+  active: true,
+};
+
+const recipe: Recipe = {
+  id: 'recipe-real',
+  title: 'Sourdough loaf',
+  productId: product.id,
+  active: true,
+  lines: [],
+  createdAt: now,
+  updatedAt: now,
+};
+
+const order: Order = {
+  id: 'order-real',
+  source: 'manual',
+  status: 'active',
+  fulfillmentType: 'pickup',
+  customerId: customer.id,
+  customerLabel: customer.displayName,
+  destinationLabel: destination.name,
+  dueDate: '2026-06-18',
+  productionDate: '2026-06-18',
+  createdAt: now,
+  updatedAt: now,
+  changedInKitchen: false,
+  visibleOnProductionBoard: true,
+  generatedFromTemplate: false,
+  templateEdited: false,
+  lines: [{
+    id: 'line-real',
+    lineType: 'product_variant',
+    productLabel: product.name,
+    quantity: 2,
+    completedQuantity: 0,
+    unit: 'piece',
+    lineStatus: 'pending',
+  }],
+};
+
+const started = appData([owner]);
+started.preferences.onboardingCompleted = true;
+started.instance.onboardingProgress.workspaceBasics = true;
+started.customers = [{ ...customer, active: false }];
+started.products = [];
+const startedSections = deriveOperationalOnboardingSections(started);
+assert.equal(startedSections.business.status, 'ready');
+assert.equal(startedSections.customers.status, 'in_progress');
+assert.equal(startedSections.products.status, 'not_started');
+assert.equal(getOperationalOnboardingRoute(started), '/admin/onboarding/customers');
+
+const skipped = appData([owner]);
+skipped.instance.onboardingProgress.workspaceBasics = true;
+skipped.instance.operationalOnboarding = {
+  ...buildDefaultOperationalOnboarding(),
+  products: { status: 'skipped', updatedAt: now },
+};
+skipped.products = [product];
+const skippedSections = deriveOperationalOnboardingSections(skipped);
+assert.equal(skippedSections.products.status, 'skipped');
+
+const ready = appData([owner, secondUser]);
+ready.instance.onboardingProgress.workspaceBasics = true;
+ready.customers = [customer];
+ready.products = [product];
+ready.recipes = [recipe];
+ready.destinations = [destination];
+ready.orders = [order];
+ready.shiftLogs = [{
+  id: 'shift-real',
+  productionDate: '2026-06-18',
+  shiftKey: 'morning',
+  status: 'open',
+  summary: 'Morning setup started.',
+  openItems: [],
+  handoffNotes: '',
+  updatedAt: now,
+  shiftNotes: [],
+}];
+const readyProgress = getOperationalOnboardingProgress(ready);
+assert.equal(readyProgress.minimumReady, true);
+assert.equal(readyProgress.incomplete.length, 0);
+assert.equal(getOperationalOnboardingRoute(ready), '/admin/onboarding/summary');
+
+const previousRuntimeMode = process.env.SKOSS_RUNTIME_MODE;
+process.env.SKOSS_RUNTIME_MODE = 'demo';
+assert.equal(getRuntimeModeLabel(), 'Local development environment');
+process.env.SKOSS_RUNTIME_MODE = previousRuntimeMode;
