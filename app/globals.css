@@ -2434,3 +2434,101 @@ button:disabled,
     justify-content: flex-start;
   }
 }
+
+
+.demo-workspace-banner {
+  background: color-mix(in srgb, var(--info-soft) 74%, var(--surface));
+  border-bottom-color: color-mix(in srgb, var(--info-border, var(--border)) 55%, var(--border));
+  color: var(--info);
+}
+
+.onboarding-wizard-hero {
+  margin-bottom: var(--space-2);
+}
+
+.onboarding-wizard-progress {
+  gap: var(--space-3);
+}
+
+.onboarding-wizard-layout {
+  align-items: start;
+}
+
+.onboarding-focus-panel {
+  border-style: solid;
+}
+
+.onboarding-stepper-panel {
+  position: sticky;
+  top: 5rem;
+}
+
+.onboarding-stepper {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.onboarding-stepper-item a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.2rem var(--space-2);
+  align-items: center;
+  padding: 0.65rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+.onboarding-stepper-item a:hover,
+.onboarding-stepper-item a:focus-visible {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.onboarding-stepper-marker {
+  grid-row: span 2;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 999px;
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+}
+
+.onboarding-stepper-item small {
+  color: var(--muted);
+}
+
+.onboarding-stepper-item.is-current a {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface));
+}
+
+.onboarding-stepper-item.is-ready .onboarding-stepper-marker {
+  background: var(--success);
+  border-color: var(--success);
+}
+
+.onboarding-stepper-item.is-skipped .onboarding-stepper-marker {
+  background: var(--warning);
+  border-color: var(--warning);
+}
+
+.onboarding-stepper-item.is-in_progress .onboarding-stepper-marker {
+  background: var(--info);
+  border-color: var(--info);
+}
+
+.onboarding-summary-grid {
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .onboarding-stepper-panel {
+    position: static;
+  }
+}

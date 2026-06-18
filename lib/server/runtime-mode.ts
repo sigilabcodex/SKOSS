@@ -20,11 +20,11 @@ export function getRuntimeModeLabel() {
   const mode = getRuntimeMode();
 
   if (mode === 'pilot') {
-    return 'Internal Pilot Mode';
+    return 'Internal pilot environment';
   }
 
   if (mode === 'demo') {
-    return 'Demo / Developer Mode';
+    return 'Local development environment';
   }
 
   return 'Production';

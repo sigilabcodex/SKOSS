@@ -29,7 +29,12 @@ export async function AppShell({ children }: { children?: ReactNode }) {
       <div className="shell onboarding-shell">
         {showNonProductionBanner ? (
           <div className="runtime-banner" role="status">
-            {runtimeModeLabel} · non-production data only
+            {runtimeModeLabel} · do not use production data
+          </div>
+        ) : null}
+        {data.instance.demoModeActive ? (
+          <div className="runtime-banner demo-workspace-banner" role="status">
+            Demo workspace · resettable data
           </div>
         ) : null}
         <main className="shell-main onboarding-shell-main">{children}</main>
@@ -41,7 +46,12 @@ export async function AppShell({ children }: { children?: ReactNode }) {
     <div className="shell">
       {showNonProductionBanner ? (
         <div className="runtime-banner" role="status">
-          {runtimeModeLabel} · non-production data only
+          {runtimeModeLabel} · do not use production data
+        </div>
+      ) : null}
+      {data.instance.demoModeActive ? (
+        <div className="runtime-banner demo-workspace-banner" role="status">
+          Demo workspace · resettable data
         </div>
       ) : null}
       <header className="shell-header">

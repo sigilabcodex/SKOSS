@@ -113,7 +113,7 @@ export default async function HomePage() {
           {currentUser ? <span className="summary-pill">{currentUser.displayName} · {t(`roles.${currentUser.role}.label`)}</span> : null}
           <span className="summary-pill">{t(`nav.${recommendedWorkspace}`)} · {t('home.recommendedFirst')}</span>
           <span className="summary-pill">{runtimeModeLabel}</span>
-          {gatewayState.demoModeActive ? <span className="summary-pill">Demo data active</span> : null}
+          {gatewayState.demoModeActive ? <span className="summary-pill">Demo workspace</span> : null}
         </div>
         <div className="stats-grid">
           <div className="stat-card">
