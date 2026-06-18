@@ -259,6 +259,7 @@ export async function createUserAction(formData: FormData) {
 }
 
 export async function updateUserAction(userId: string, formData: FormData) {
+  const redirectTo = resolveRedirectTo(formData, '/admin/setup/users');
   const context = await readPersistence();
   const data = context.raw;
   const existing = context.users.getById(userId);
@@ -274,12 +275,12 @@ export async function updateUserAction(userId: string, formData: FormData) {
   const error = validateUserForm(values, data, userId);
 
   if (error) {
-    redirect('/admin/setup/users?user=' + userId + '&error=' + encodeURIComponent(error));
+    redirect(redirectTo + '?user=' + userId + '&error=' + encodeURIComponent(error));
   }
 
   const user = buildUserRecord(values, data, existing);
   if (wouldRemoveLastOwnerAdmin(existing, user, data.users)) {
-    redirect('/admin/setup/users?user=' + userId + '&error=' + encodeURIComponent('At least one active owner/admin is required.'));
+    redirect(redirectTo + '?user=' + userId + '&error=' + encodeURIComponent('At least one active owner/admin is required.'));
   }
 
   if (values.resetPassword || values.password?.trim()) {
@@ -311,7 +312,7 @@ export async function updateUserAction(userId: string, formData: FormData) {
     raw.activities = [activity, ...raw.activities];
   });
   revalidateAllWorkspaces();
-  redirect('/admin/setup/users?saved=user');
+  redirect(redirectTo + '?saved=user');
 }
 
 export async function createProductAction(formData: FormData) {
@@ -347,6 +348,7 @@ export async function createProductAction(formData: FormData) {
 }
 
 export async function updateProductAction(productId: string, formData: FormData) {
+  const redirectTo = resolveRedirectTo(formData, '/admin/setup/products');
   const context = await readPersistence();
   const data = context.raw;
   const existing = context.catalog.getProductById(productId);
@@ -359,7 +361,7 @@ export async function updateProductAction(productId: string, formData: FormData)
   const error = validateProductForm(values, data, productId);
 
   if (error) {
-    redirect(`/admin/setup/products?productSetup=${productId}&error=${encodeURIComponent(error)}`);
+    redirect(`${redirectTo}?productSetup=${productId}&error=${encodeURIComponent(error)}`);
   }
 
   const actorUserId = await getActorUserId(data);
@@ -378,7 +380,7 @@ export async function updateProductAction(productId: string, formData: FormData)
     raw.activities = data.activities;
   });
   revalidateAllWorkspaces();
-  redirect(`/admin/setup/products?saved=product&productSetup=${product.id}`);
+  redirect(`${redirectTo}?saved=product&productSetup=${product.id}`);
 }
 
 export async function createSupplierAction(formData: FormData) {
@@ -589,12 +591,13 @@ export async function updateRawMaterialAction(rawMaterialId: string, formData: F
 }
 
 export async function createRecipeAction(formData: FormData) {
+  const redirectTo = resolveRedirectTo(formData, '/admin/setup/recipes');
   const data = await readAppData();
   const values = normalizeRecipeForm(formData);
   const error = validateRecipeForm(values, data);
 
   if (error) {
-    redirect(`/admin/setup?error=${encodeURIComponent(error)}`);
+    redirect(`${redirectTo}?error=${encodeURIComponent(error)}`);
   }
 
   const actorUserId = await getActorUserId(data);
@@ -610,10 +613,11 @@ export async function createRecipeAction(formData: FormData) {
   await mutateAppData(data);
   revalidatePath('/');
   revalidatePath('/admin/setup');
-  redirect(`/admin/setup?recipe=${recipe.id}&saved=recipe`);
+  redirect(`${redirectTo}?recipe=${recipe.id}&saved=recipe`);
 }
 
 export async function updateRecipeAction(recipeId: string, formData: FormData) {
+  const redirectTo = resolveRedirectTo(formData, '/admin/setup/recipes');
   const data = await readAppData();
   const existing = data.recipes.find((entry) => entry.id === recipeId);
 
@@ -625,7 +629,7 @@ export async function updateRecipeAction(recipeId: string, formData: FormData) {
   const error = validateRecipeForm(values, data);
 
   if (error) {
-    redirect(`/admin/setup?recipe=${recipeId}&error=${encodeURIComponent(error)}`);
+    redirect(`${redirectTo}?recipe=${recipeId}&error=${encodeURIComponent(error)}`);
   }
 
   const actorUserId = await getActorUserId(data);
@@ -645,7 +649,7 @@ export async function updateRecipeAction(recipeId: string, formData: FormData) {
   await mutateAppData(data);
   revalidatePath('/');
   revalidatePath('/admin/setup');
-  redirect(`/admin/setup?recipe=${recipe.id}&saved=recipe`);
+  redirect(`${redirectTo}?recipe=${recipe.id}&saved=recipe`);
 }
 
 export async function createSupplierPriceEntryAction(formData: FormData) {

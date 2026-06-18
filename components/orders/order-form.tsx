@@ -20,6 +20,7 @@ interface OrderFormProps {
   productSuggestions: string[];
   focusDate: string;
   initialCustomerId?: string;
+  redirectTo?: string;
 }
 
 const sourceOptions = [
@@ -47,6 +48,7 @@ export function OrderForm({
   productSuggestions,
   focusDate,
   initialCustomerId,
+  redirectTo,
 }: OrderFormProps) {
   const { t, locale } = useI18n();
   const [selectedCustomerId, setSelectedCustomerId] = useState(order?.customerId ?? initialCustomerId ?? '');
@@ -102,6 +104,7 @@ export function OrderForm({
 
   return (
     <form action={action} className="page-stack">
+      {redirectTo ? <input type="hidden" name="redirectTo" value={redirectTo} /> : null}
       <section className="panel page-stack">
         <div className="section-header compact-header">
           <div>

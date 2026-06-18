@@ -12,6 +12,7 @@ export type OperationalOnboardingChapter = {
   slug: string;
   titleKey: string;
   purposeKey: string;
+  actionKey: string;
   setupHref: string;
   minimum: boolean;
   skippable: boolean;
@@ -23,6 +24,7 @@ export const operationalOnboardingChapters: OperationalOnboardingChapter[] = [
     slug: 'business',
     titleKey: 'onboarding.chapters.business.title',
     purposeKey: 'onboarding.chapters.business.purpose',
+    actionKey: 'onboarding.actions.configureBusiness',
     setupHref: '/preferences',
     minimum: true,
     skippable: false,
@@ -32,6 +34,7 @@ export const operationalOnboardingChapters: OperationalOnboardingChapter[] = [
     slug: 'team',
     titleKey: 'onboarding.chapters.team.title',
     purposeKey: 'onboarding.chapters.team.purpose',
+    actionKey: 'onboarding.actions.configureTeam',
     setupHref: '/admin/setup/users',
     minimum: false,
     skippable: true,
@@ -41,6 +44,7 @@ export const operationalOnboardingChapters: OperationalOnboardingChapter[] = [
     slug: 'shifts',
     titleKey: 'onboarding.chapters.shifts.title',
     purposeKey: 'onboarding.chapters.shifts.purpose',
+    actionKey: 'onboarding.actions.reviewShifts',
     setupHref: '/admin/setup/business',
     minimum: false,
     skippable: true,
@@ -50,6 +54,7 @@ export const operationalOnboardingChapters: OperationalOnboardingChapter[] = [
     slug: 'customers',
     titleKey: 'onboarding.chapters.customers.title',
     purposeKey: 'onboarding.chapters.customers.purpose',
+    actionKey: 'onboarding.actions.configureCustomers',
     setupHref: '/customers#new-customer',
     minimum: true,
     skippable: true,
@@ -59,6 +64,7 @@ export const operationalOnboardingChapters: OperationalOnboardingChapter[] = [
     slug: 'products',
     titleKey: 'onboarding.chapters.products.title',
     purposeKey: 'onboarding.chapters.products.purpose',
+    actionKey: 'onboarding.actions.configureProducts',
     setupHref: '/admin/setup/products',
     minimum: true,
     skippable: true,
@@ -68,6 +74,7 @@ export const operationalOnboardingChapters: OperationalOnboardingChapter[] = [
     slug: 'recipes',
     titleKey: 'onboarding.chapters.recipes.title',
     purposeKey: 'onboarding.chapters.recipes.purpose',
+    actionKey: 'onboarding.actions.configureRecipes',
     setupHref: '/admin/setup/recipes',
     minimum: false,
     skippable: true,
@@ -77,6 +84,7 @@ export const operationalOnboardingChapters: OperationalOnboardingChapter[] = [
     slug: 'delivery',
     titleKey: 'onboarding.chapters.delivery.title',
     purposeKey: 'onboarding.chapters.delivery.purpose',
+    actionKey: 'onboarding.actions.reviewDelivery',
     setupHref: '/admin/setup/business',
     minimum: false,
     skippable: true,
@@ -86,6 +94,7 @@ export const operationalOnboardingChapters: OperationalOnboardingChapter[] = [
     slug: 'orders',
     titleKey: 'onboarding.chapters.orders.title',
     purposeKey: 'onboarding.chapters.orders.purpose',
+    actionKey: 'onboarding.actions.createFirstOrder',
     setupHref: '/orders/new',
     minimum: true,
     skippable: true,
@@ -177,12 +186,12 @@ export function deriveOperationalOnboardingSections(data: AppData): OperationalO
 
   for (const chapter of operationalOnboardingChapters) {
     const current = existing[chapter.key];
-    if (current.status === 'skipped') {
+    const readyStatus = deriveReadyStatus(data, chapter.key);
+    if (current.status === 'skipped' && readyStatus !== 'ready') {
       derived[chapter.key] = current;
       continue;
     }
 
-    const readyStatus = deriveReadyStatus(data, chapter.key);
     derived[chapter.key] = {
       ...current,
       status: readyStatus === 'ready'

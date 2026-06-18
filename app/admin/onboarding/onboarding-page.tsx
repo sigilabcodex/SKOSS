@@ -24,6 +24,15 @@ function chapterRoute(chapter: OperationalOnboardingChapter) {
   return `/admin/onboarding/${chapter.slug}`;
 }
 
+function buildSetupReturnHref(chapter: OperationalOnboardingChapter) {
+  const [pathname, hash] = chapter.setupHref.split('#');
+  return {
+    pathname,
+    query: { returnTo: chapterRoute(chapter) },
+    ...(hash ? { hash } : {}),
+  };
+}
+
 function getChapterIndex(chapter: OperationalOnboardingChapter) {
   return operationalOnboardingChapters.findIndex((entry) => entry.key === chapter.key);
 }
@@ -124,7 +133,7 @@ function ChapterCounts({ chapter, data, t }: { chapter: OperationalOnboardingCha
     if (chapter.key === 'customers') return String(data.customers.filter((customer) => customer.active).length);
     if (chapter.key === 'products') return String(data.products.filter((product) => product.active).length);
     if (chapter.key === 'recipes') return String(data.recipes.filter((recipe) => recipe.active).length);
-    if (chapter.key === 'delivery') return String(data.destinations.filter((destination) => destination.active).length);
+    if (chapter.key === 'delivery') return String(data.destinations.filter((destination) => destination.active).length + data.orders.filter((order) => Boolean(order.destinationLabel?.trim()) || order.fulfillmentType !== 'standard').length);
     if (chapter.key === 'shifts') return String(data.shiftLogs.length);
     return String(data.orders.filter((order) => order.source !== 'generated' && order.status !== 'cancelled').length);
   })();
@@ -247,7 +256,7 @@ function ChapterScreen({
               </div>
               <ChapterCounts chapter={chapter} data={data} t={t} />
             </div>
-            <Link href={{ pathname: chapter.setupHref }} className="button-secondary compact-button">{t('onboarding.actions.configure')}</Link>
+            <Link href={buildSetupReturnHref(chapter)} className="button-secondary compact-button">{t(chapter.actionKey)}</Link>
             {chapter.key === 'shifts' || chapter.key === 'delivery' ? (
               <p className="inline-warning">{t(`onboarding.limitations.${chapter.key}`)}</p>
             ) : null}

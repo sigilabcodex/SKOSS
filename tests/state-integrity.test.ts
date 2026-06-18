@@ -182,9 +182,12 @@ skipped.instance.operationalOnboarding = {
   ...buildDefaultOperationalOnboarding(),
   products: { status: 'skipped', updatedAt: now },
 };
-skipped.products = [product];
 const skippedSections = deriveOperationalOnboardingSections(skipped);
 assert.equal(skippedSections.products.status, 'skipped');
+
+skipped.products = [product];
+const completedAfterSkipSections = deriveOperationalOnboardingSections(skipped);
+assert.equal(completedAfterSkipSections.products.status, 'ready');
 
 const ready = appData([owner, secondUser]);
 ready.instance.onboardingProgress.workspaceBasics = true;

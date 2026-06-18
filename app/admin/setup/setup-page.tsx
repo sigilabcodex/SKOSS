@@ -119,6 +119,7 @@ export type SetupSearchParams = {
   importedEntity?: 'customers' | 'suppliers' | 'rawMaterials';
   importedCount?: string;
   skippedCount?: string;
+  returnTo?: string;
 };
 
 function inferSetupSectionFromParams(params: Record<string, string | undefined>): SetupSection {
@@ -261,6 +262,7 @@ export async function AdminSetupPage({
   }
 
   const activeSection = normalizeSetupSection(pathSection ?? params?.section);
+  const returnTo = params?.returnTo?.startsWith('/admin/onboarding') ? params.returnTo : undefined;
   const today = new Date().toISOString().slice(0, 10);
   const runtimeMode = getRuntimeMode();
   const canResetDemoWorkspace = isNonProductionMode();
@@ -507,6 +509,16 @@ export async function AdminSetupPage({
         </div>
       </section>
 
+      {returnTo ? (
+        <section className="page-context-card">
+          <div>
+            <strong>{t('onboarding.return.title')}</strong>
+            <p className="helper-text no-margin">{t('onboarding.return.body')}</p>
+          </div>
+          <Link href={{ pathname: returnTo }} className="button-secondary compact-button">{t('onboarding.actions.returnToOnboarding')}</Link>
+        </section>
+      ) : null}
+
       {activeSection !== 'onboarding' ? (
         <section className="subpanel page-stack setup-chapter-panel">
           <div className="table-header-row">
@@ -526,7 +538,7 @@ export async function AdminSetupPage({
                 <form action={updateOperationalOnboardingSectionAction}>
                   <input type="hidden" name="section" value={onboardingSectionKey} />
                   <input type="hidden" name="status" value="skipped" />
-                  <input type="hidden" name="redirectTo" value={`/admin/setup/${activeSection}?saved=onboarding-section`} />
+                  <input type="hidden" name="redirectTo" value={returnTo ?? `/admin/setup/${activeSection}?saved=onboarding-section`} />
                   <button type="submit" className="button-ghost compact-button">Skip for now</button>
                 </form>
               </>
@@ -772,7 +784,7 @@ export async function AdminSetupPage({
               ))}
             </ul>
             <form action={productFormAction} className="field-section page-stack">
-              <input type="hidden" name="redirectTo" value="/admin/setup/products" />
+              <input type="hidden" name="redirectTo" value={returnTo ?? '/admin/setup/products'} />
               <div className="field-section-header">
                 <div>
                   <h3>{editingProduct ? 'Edit product' : 'Add product'}</h3>
@@ -904,6 +916,7 @@ export async function AdminSetupPage({
               )}
             </div>
             <form action={userFormAction} className="field-section page-stack">
+              <input type="hidden" name="redirectTo" value={returnTo ?? '/admin/setup/users'} />
               <div className="field-section-header">
                 <div>
                   <h3>
