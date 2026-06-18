@@ -8,9 +8,10 @@ import { ArrowRightIcon, OrdersIcon } from '@/components/ui-icons';
 export default async function NewOrderPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ error?: string; customerId?: string }>;
+  searchParams?: Promise<{ error?: string; customerId?: string; returnTo?: string }>;
 }) {
   const params = await searchParams;
+  const returnTo = params?.returnTo?.startsWith('/admin/onboarding') ? params.returnTo : undefined;
   const [view, { t }] = await Promise.all([
     getOrderEditor(undefined, params?.customerId),
     getServerTranslator(),
@@ -30,6 +31,16 @@ export default async function NewOrderPage({
         </Link>
       </section>
 
+      {returnTo ? (
+        <section className="page-context-card">
+          <div>
+            <strong>{t('onboarding.return.title')}</strong>
+            <p className="helper-text no-margin">{t('onboarding.return.body')}</p>
+          </div>
+          <Link href={{ pathname: returnTo }} className="button-secondary compact-button">{t('onboarding.actions.returnToOnboarding')}</Link>
+        </section>
+      ) : null}
+
       {params?.error ? <p className="inline-warning">{params.error}</p> : null}
 
       <section className="page-context-card support-section">
@@ -48,6 +59,7 @@ export default async function NewOrderPage({
         productSuggestions={view.productSuggestions}
         focusDate={view.focusDate}
         initialCustomerId={view.initialCustomerId}
+        redirectTo={returnTo}
       />
     </div>
   );

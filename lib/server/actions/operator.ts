@@ -93,6 +93,7 @@ export async function createCustomerAction(formData: FormData) {
 }
 
 export async function updateCustomerAction(customerId: string, formData: FormData) {
+  const redirectTo = resolveRedirectTo(formData, '/customers');
   const data = await readAppData();
   const existing = data.customers.find((entry) => entry.id === customerId);
 
@@ -130,16 +131,21 @@ export async function updateCustomerAction(customerId: string, formData: FormDat
   revalidatePath('/customers');
   revalidatePath('/production');
   revalidatePath('/handoff');
-  redirect(`/customers?customer=${customer.id}&saved=customer`);
+  if (redirectTo.startsWith('/customers')) {
+    redirect(`/customers?customer=${customer.id}&saved=customer`);
+  }
+
+  redirect(`${redirectTo}?saved=customer`);
 }
 
 export async function createOrderAction(formData: FormData) {
   const data = await readAppData();
+  const redirectTo = resolveRedirectTo(formData, '/orders');
   const values = normalizeOrderForm(formData);
   const error = validateOrderForm(values);
 
   if (error) {
-    redirect(`/orders/new?error=${encodeURIComponent(error)}`);
+    redirect(`${redirectTo === '/orders' ? '/orders/new' : redirectTo}?error=${encodeURIComponent(error)}`);
   }
 
   const actorUserId = await getActorUserId(data);
@@ -159,6 +165,10 @@ export async function createOrderAction(formData: FormData) {
   revalidatePath('/customers');
   revalidatePath('/production');
   revalidatePath('/handoff');
+  if (redirectTo !== '/orders') {
+    redirect(`${redirectTo}?saved=order`);
+  }
+
   redirect(`/orders/${order.id}?saved=1`);
 }
 

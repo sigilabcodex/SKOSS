@@ -11,6 +11,7 @@ type CustomerSearchParams = {
   customer?: string;
   saved?: string;
   error?: string;
+  returnTo?: string;
 };
 
 const contactMethodOptions = ['phone', 'email', 'whatsapp'] as const;
@@ -30,6 +31,7 @@ export default async function CustomersPage({
     getServerTranslator(),
   ]);
   const selectedCustomer = view.selectedCustomer;
+  const returnTo = params?.returnTo?.startsWith('/admin/onboarding') ? params.returnTo : undefined;
   const formAction = selectedCustomer
     ? updateCustomerAction.bind(null, selectedCustomer.id)
     : createCustomerAction;
@@ -52,6 +54,16 @@ export default async function CustomersPage({
           </Link>
         </div>
       </section>
+
+      {returnTo ? (
+        <section className="page-context-card">
+          <div>
+            <strong>{t('onboarding.return.title')}</strong>
+            <p className="helper-text no-margin">{t('onboarding.return.body')}</p>
+          </div>
+          <Link href={{ pathname: returnTo }} className="button-secondary compact-button">{t('onboarding.actions.returnToOnboarding')}</Link>
+        </section>
+      ) : null}
 
       {params?.saved === 'customer' ? <p className="inline-success"><CheckIcon className="button-icon" />{t('customers.saved')}</p> : null}
       {params?.error ? <p className="inline-warning">{params.error}</p> : null}
@@ -123,6 +135,7 @@ export default async function CustomersPage({
 
         <div className="page-stack customers-editor-panel">
           <form action={formAction} className="panel page-stack" id="new-customer">
+            <input type="hidden" name="redirectTo" value={returnTo ?? '/customers'} />
             <div className="table-header-row">
               <div>
                 <h2>{selectedCustomer ? t('customers.editTitle') : t('customers.newTitle')}</h2>
